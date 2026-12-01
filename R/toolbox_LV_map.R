@@ -197,7 +197,10 @@ LV_map_state_space_cross_validation <- function(N, theta_v = seq(0, 5, 0.05), p 
      # print(sum(exp(r_hat + alpha_hat %*% N[t, ])))
     }
 
-    RMSE[i] <- sqrt(ESS / (Tmax - 1))
+    #RMSE[i] <- sqrt(ESS / (Tmax - 1))
+    #according to the supplementary, this should be.. 
+    RMSE[i] <- sqrt(ESS / (Tmax - 1- Tstart))
+
   }
 
   # smoother <- smooth.spline(theta_v, RMSE)
@@ -265,3 +268,54 @@ LV_map_time_cross_validation <- function(N, theta_v = seq(0, 5, 0.05), p = 0.1) 
 }
 
 
+LV_map_intra_only_cross_validation <- function(N, theta_v = seq(0, 5, 0.05), p = 0.1) {
+  Tmax <- dim(N)[1]
+  S <- dim(N)[2] # Number of species
+  n <- length(theta_v)
+  Tstart <- round(Tmax * p)
+
+  RMSE <- rep(NA, n)
+
+  for (i in 1:n) {
+    ESS <- 0
+    theta <- theta_v[i]
+
+    for (t in Tstart:(Tmax - 1)) {
+      # Prepare data up to time t (identical to your function)
+      N.cut <- N[-((t + 1):Tmax), ]
+      logN.cut <- log(N.cut)
+      Y <- logN.cut[-1, ] - logN.cut[-t, ] # Log growth for all species
+
+      # --- Compute kernel weights (keep identical to full model for fairness) ---
+      # Using the full community abundance distance
+      d <- sqrt(colSums((t(N.cut)[, t - 1] - t(N.cut)[, -t])^2))
+      omega <- exp(-theta * d / mean(d))
+
+      # --- Loop over species to fit the NULL model ---
+      for (sp in 1:S) {
+        # Design matrix: intercept + focal species abundance ONLY
+        X_sp <- cbind(rep(1, t - 1), N.cut[-t, sp])
+
+        # Weighted response and design
+        Y_tilde_sp <- omega * Y[, sp]
+        X_tilde_sp <- omega * X_sp
+
+        # OLS estimate for the null model
+        beta_hat_sp <- solve(t(X_tilde_sp) %*% X_tilde_sp, t(X_tilde_sp)) %*% Y_tilde_sp
+        r_hat <- beta_hat_sp[1]
+        alpha_ii_hat <- beta_hat_sp[2]
+
+        # One-step-ahead prediction error for this species
+        pred <- N[t, sp] * exp(r_hat + alpha_ii_hat * N[t, sp])
+        ESS <- ESS + (N[t + 1, sp] - pred)^2
+      }
+    }
+    RMSE[i] <- sqrt(ESS / (Tmax - Tstart-1)) 
+  }
+
+  # Select optimal theta
+  theta_o <- theta_v[which.min(RMSE)]
+  RMSE_o <- min(RMSE)
+
+  return(list(theta_v = theta_v, RMSE = RMSE, theta_o = theta_o, RMSE_o = RMSE_o))
+}
