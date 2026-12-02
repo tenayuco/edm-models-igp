@@ -41,19 +41,10 @@ DATA_PRED <- readr::read_csv("data/data_pred.csv")
 # ============================================================================
 # 5. DATA NORMALIZATION FOR ANA AND OUTPUT FIGURES PATH
 # ============================================================================
-if (norm_data == TRUE) {
-  out_subfolder <- paste0(out_folder, "normalized/")
-  fig_subfolder <- paste0(fig_folder, "normalized/")
-  DATA_PRED <- max_normalization(DATA_PRED)  #the other options are max_normalization_per_trophic and min_max_normalization
-} else {
-  out_subfolder <- paste0(out_folder, "not_normalized/")
-  fig_subfolder <- paste0(fig_folder, "not_normalized/")
-}
 
+out_subfolder <- paste0(out_folder, "not_normalized_nullmodel/")
+fig_subfolder <- paste0(fig_folder, "not_normalized_nullmodel/")
 
-##NULL <MODE
- out_subfolder <- paste0(out_subfolder, "null_model/")
-  fig_subfolder <- paste0(out_subfolder, "null_model/")
 
 # ============================================================================
 # 6. CREATE OUTPUT DIRECTORY
@@ -77,7 +68,7 @@ dir.create(paste0(out_subfolder), recursive = TRUE)
 # Parameters for the LV map cross-validation
 v_num_rep <- c(1)                     # Number of replicates (fixed due to limited time points)
 v_rpresent <- c(FALSE) #c(FALSE, TRUE)  #         # Whether to include R (resource) in the model
-v_num_seed <- seq(1:1)                # Random seeds for data shuffling
+v_num_seed <- seq(1:30)                # Random seeds for data shuffling
 v_enemigos <- unique(DATA_PRED$enem)  # List of enemy species/treatments to analyze
 kernel_chosen <- "state"              # Kernel type for the LV model
 forcing_theta <- FALSE ## TRUE is you want to fix a theta 0

@@ -67,6 +67,42 @@ return(full_df)
 
 
 
+#############################################################################################################
+# Function that reads all saved treatment RDS files in a folder and binds them into one data frame
+#' @param out_subfolder Character; root folder containing the treatment subfolders
+#' @param coex_cal Logical; whether coexistence metrics were computed and should be extracted
+#' @return A single data frame combining all treatments
+#' @details Walks over all subfolders, reads each .rds file, and calls extracter_data_frame on it
+#' @examples extract_par_all_treatment(out_subfolder = "out/", coex_cal = TRUE)
+######################################################################################################
+extract_null_treatment <- function(out_subfolder, max_seed){
+
+full_df<-  data.frame()
+  
+##new method..
+  # One-liner
+all_dirs <- list.dirs(out_subfolder, recursive = TRUE)[-1]  # -1 removes the first element (root)
+
+vec_treatments <- setdiff(all_dirs, dirname(all_dirs))  
+
+for (treatment in vec_treatments){
+  for (i in seq(1:min(max_seed, length(list.files(treatment))))){
+  #print(1:length(list.files(treatment)))
+  list_used <- readRDS(paste0(treatment,"/" , list.files(treatment)[i]))
+
+  LONG_FULL <- extracter_null_data_frame(list_used)
+  
+  full_df <- rbind(full_df, LONG_FULL)
+  }
+}
+
+
+
+return(full_df)
+
+}
+
+
 
 
 ############################################################################################################
@@ -287,6 +323,53 @@ DF_FULL_LONG$enem <- list_treatment_used$treatment[["enem"]]
 
   
 return(DF_FULL_LONG)
+  
+
+}
+
+
+
+
+
+
+############################################################################################################
+# Function that extracts all parameters and coexistence metrics from one treatment list into a long data frame
+#' @param list_treatment_used A list produced by lv_map_general for one treatment
+#' @param coex_cal Logical; whether coexistence metrics (omega, eta, theta) were computed
+#' @return A long data frame with r, alpha, SEs, and optionally omega/eta/theta, plus treatment metadata
+#' @details Uses process_list to flatten each per-replicate list into a single data frame
+#' @details Joins omega, eta, and theta by replicate when coex_cal = TRUE
+#' @details Adds numRep, numSeed, rpresent, and enem from the treatment metadata
+#' @examples extracter_data_frame(list_treatment_used = my_list_treatment, coex_cal = TRUE)
+##########################################################################################################
+extracter_null_data_frame  <- function(list_treatment_used){
+
+### ok now im gonna run all over the lists, not so much the DF maybe similar.. 
+ ##I add for the omega, eta 1 and eta2
+
+
+DF_THETA <- process_list(data_list = list_treatment_used$cv_list_sim)
+
+DF_THETA <- DF_THETA |>
+  dplyr::select(theta_v, RMSE, replicate)
+
+#i can do this cause you inly have one value per replicate 
+DF_THETA <- unique(DF_THETA)  
+  
+  
+  
+
+LONG_FULL <- DF_THETA
+
+  #now we merge it with the thetas..
+  # 
+
+LONG_FULL$numRep <- list_treatment_used$treatment[["num_rep"]]
+LONG_FULL$numSeed <- list_treatment_used$treatment[["num_seed"]]
+LONG_FULL$rpresent <- list_treatment_used$treatment[["rpresent"]]
+LONG_FULL$enem <- list_treatment_used$treatment[["enem"]]
+
+return(LONG_FULL)
   
 
 }
