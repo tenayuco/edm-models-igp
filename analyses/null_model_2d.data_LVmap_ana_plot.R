@@ -1,6 +1,7 @@
 
 #======================CODE TO ANALYZE THE LV LIST, AND DO THE [PLOTS]=====
 #====================================================
+page_width <- 8.5
 
 num_enemigos <- 6
 kernel_chosen <- "state" #for theplots
@@ -64,63 +65,92 @@ RMSE_SUM_NULL <-  RMSE_DF_NULL |>
   dplyr::group_by(enem, theta_v)|> 
   dplyr::summarise(rmse_mean = mean(RMSE),
  rmse_sd = sd(RMSE))|> 
-  dplyr::mutate(model = "only_intra")
+  dplyr::mutate(model = "intra_null_model")
 
 RMSE_SUM <- rbind(RMSE_SUM_LV, RMSE_SUM_NULL)
 
 ##ggplot line
 
-RMSE_THETA_FULL <- RMSE_SUM |> 
-  dplyr::filter(theta_v<1)|> 
-  ggplot(aes(x= theta_v, y= rmse_mean)) +
-  geom_line(aes(color=model), alpha=1)+
-  geom_ribbon(aes(ymin = rmse_mean - 1 * rmse_sd, 
-                  ymax = rmse_mean + 1 * rmse_sd, 
-                  fill = as.factor(model)), 
-              alpha = 0.2, color = NA) +
-  facet_wrap(~enem, scales = "free_y")
+
+DATA_PRED <- readr::read_csv("data/data_pred.csv")
+DATA_PRED_MAX <- DATA_PRED |>
+  dplyr::select(!(R))|>
+  dplyr::group_by(enem) |> 
+  dplyr::summarise(maxVar = max(X, Y))
+
+RMSE_SUM <- dplyr::left_join(RMSE_SUM, DATA_PRED_MAX, by= "enem")
+
+RMSE_SUM <- RMSE_SUM |> 
+  dplyr::mutate(rmse_mean_norm = rmse_mean/maxVar, 
+  rmse_sd_norm = rmse_sd/maxVar)
+
+
+utils::write.csv(RMSE_SUM , paste0(out_subfolder, "FULL_RMSE_SUM", seeds_used, ".csv"), row.names = FALSE)
 
 
 
-library(dplyr)
-library(ggplot2)
+#PLOTTIN SECTIOP
 
-RMSE_SUM <- RMSE_SUM |> dplyr::filter(theta_v < 1)
+RMSE_SUM <- RMSE_SUM |> dplyr::filter(theta_v < 1)|>
+  dplyr::mutate(rmse_sd_norm = ifelse(model=="lv_model", 0, rmse_sd_norm),
+rmse_sd = ifelse(model=="lv_model", 0, rmse_sd))
+
+
+
+
 
 # 1. One minimum per enem x model
 RMSE_mins <- RMSE_SUM |>
   dplyr::group_by(enem, model) |>
-  dplyr::slice_min(rmse_mean, n = 1, with_ties = FALSE) |>
+  dplyr::slice_min(rmse_mean_norm, n = 1, with_ties = FALSE) |>
   dplyr::ungroup()
 
-RMSE_THETA_FULL <- ggplot(RMSE_SUM , aes(x = theta_v, y = rmse_mean)) +
+
+#PLOT
+
+PLOT_RMSE_THETA_FULL <- ggplot(RMSE_SUM, aes(x = theta_v, y = rmse_mean_norm)) +
+  geom_ribbon(aes(ymin = rmse_mean_norm - 1.96 * rmse_sd_norm,
+                  ymax = rmse_mean_norm + 1.96 * rmse_sd_norm,
+                  fill = model),
+              alpha = 0.2, color = "black", linewidth=0.2) +
   geom_line(aes(color = model), alpha = 1) +
-  geom_ribbon(aes(ymin = rmse_mean - rmse_sd,
-                  ymax = rmse_mean + rmse_sd,
-                  fill  = model),
-              alpha = 0.2, color = NA) +
 
-  # 2. Ribbon highlight at the minimum (thin vertical band)
-  geom_errorbar(data =RMSE_mins ,
-                aes(ymin = rmse_mean - rmse_sd,
-                    ymax = rmse_mean + rmse_sd,
-                    color = model),
-                width = 0, linewidth = 1.2, alpha = 0.9) +
-
-  # 3. Marker for the minimum itself
+  # marker for the minimum itself
   geom_point(data = RMSE_mins,
              aes(color = model),
-             shape = 18, size = 3.5, stroke = 1.2) +
+             shape = 18, size = 2,
+             show.legend = FALSE) +
 
-  facet_wrap(~enem, scales = "free_y")
+  scale_fill_manual(values = c(lv_model = "darkred",
+                               intra_null_model = "darkgrey")) +
+  scale_color_manual(values = c(lv_model = "darkred",
+                                intra_null_model = "darkgrey")) +
+
+  facet_wrap(~enem, scales = "free_y") +
+    theme_bw() +
+  theme(
+    panel.grid.major = element_blank(),
+    panel.grid.minor = element_blank()
+  ) +
+    labs(
+    x        = expression(theta),      # subscript v
+    y        = "Normalized RMSE (mean)",
+    fill = "Model used",
+    color= "Model used"
+  )
 
 
-
+ggsave(
+   PLOT_RMSE_THETA_FULL,
+    filename = paste0(fig_subfolder, "sup_RMSE_theta_null",  ".png"),
+    height = page_width*0.5,
+    width = page_width*0.95,
+    create.dir = T
+  )
 
 ##save as a full and summarized 
 
 
 
-utils::write.csv(FULL_SUM, paste0(out_subfolder, "FULL_SUM_VARIANCE_numseed_", seeds_used, ".csv"), row.names = FALSE)
 
 
